@@ -189,7 +189,8 @@ docker compose up -d --scale runner=4
 |----------|----------|-------------|---------|
 | `REPO` | One of `REPO`/`ORG` | GitHub repository for a repository-scoped runner (format: username/repo). Mutually exclusive with `ORG`. | `wesleykirkland/docker-runner` |
 | `ORG` | One of `REPO`/`ORG` | GitHub organization for an organization-scoped runner. Mutually exclusive with `REPO`. | `wesleykirkland` |
-| `ACCESS_TOKEN` | Yes | GitHub Personal Access Token — `repo` scope for `REPO`, `admin:org` scope for `ORG` | `ghp_xxxxxxxxxxxx` |
+| `ACCESS_TOKEN` | Unless `RUNNER_TOKEN_STDIN=true` | GitHub Personal Access Token — `repo` scope for `REPO`, `admin:org` scope for `ORG`. Mutually exclusive with `RUNNER_TOKEN_STDIN=true`. | `ghp_xxxxxxxxxxxx` |
+| `RUNNER_TOKEN_STDIN` | No | Set to `true` to read a single-use registration token from stdin instead of calling the GitHub API with `ACCESS_TOKEN` (default: `false`). Useful when a controller supplies short-lived tokens so no PAT is stored on the runner host. | `true` |
 | `RUNNER_LABELS` | No | Comma-separated custom labels for selective task execution | `deploy,production,linux` |
 | `RUNNER_NAME` | No | Custom runner name (auto-generated if not set) | `my-production-runner` |
 | `RUNNER_GROUP` | No | Runner group to assign the runner to (organization runners only, ignored for `REPO`) | `default` |
