@@ -252,6 +252,35 @@ docker run -d \
   github-runner:local
 ```
 
+## Extending the Image
+
+Downstream projects can build custom runner images on top of this image while preserving the runner contract:
+
+- Pin the base image by immutable `sha256` digest rather than `:latest`.
+- Preserve the non-root `docker` user (`uid=1001`) and `/home/docker/actions-runner`.
+- Switch back to `USER docker` and `WORKDIR /home/docker` before the end of the file (or keep the base `ENTRYPOINT`).
+- Set `SHELL ["/bin/bash", "-euo", "pipefail", "-c"]` if your `RUN` instructions use `pipefail`, since Ubuntu's default `/bin/sh` is `dash`.
+- Avoid mounting `/var/run/docker.sock` or host credentials into job containers.
+
+See [examples/Containerfile.downstream](examples/Containerfile.downstream) for a minimal template.
+
+## Hardened Runtime
+
+The runner runs as a non-root user and works with dropped capabilities and no privilege escalation:
+
+```bash
+docker run --rm \
+  --cap-drop ALL \
+  --security-opt no-new-privileges \
+  --pids-limit 1024 \
+  --cpus 4 --memory 8g --memory-swap 8g \
+  -e REPO="your-organization/your-repository" \
+  -e ACCESS_TOKEN="your_token" \
+  ghcr.io/wesleykirkland/docker-runner@sha256:<pinned-digest>
+```
+
+For untrusted or semi-trusted workloads, run runners inside a dedicated VM with outbound firewall rules restricting access to private networks and management interfaces.
+
 ## Toolchain
 
 The image uses [mise-en-place](https://mise.jdx.dev/) for versioned CLI and runtime tools. Tool versions are declared in `mise.toml` and installed into `/opt/mise`; `/opt/mise/shims` is added to `PATH` so workflows can call tools normally.
