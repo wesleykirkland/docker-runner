@@ -3,6 +3,9 @@ FROM ubuntu:26.04
 ARG TARGETPLATFORM
 ARG TARGETARCH
 
+# Set to false to skip installing the default mise.toml runtime bundle for a slimmer base image.
+ARG INSTALL_MISE_TOOLS=true
+
 # Prevents installdependencies.sh from prompting the user and blocking the image creation
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -22,14 +25,18 @@ RUN apt-get install -y --no-install-recommends \
     git-lfs \
     bzip2 xz-utils \
     openssh-client \
+    jq \
     rsync
 
 RUN curl -fsSL https://mise.run | sh
 
 COPY mise.toml /etc/mise/config.toml
-RUN mise -y install \
-    && mise doctor \
-    && mise reshim
+RUN mkdir -p /opt/mise /var/cache/mise && \
+    case "${INSTALL_MISE_TOOLS}" in \
+      true) mise -y install && mise doctor && mise reshim ;; \
+      false) echo "Skipping default mise.toml tool installation" ;; \
+      *) echo "ERROR: INSTALL_MISE_TOOLS must be 'true' or 'false'" >&2; exit 1 ;; \
+    esac
 
 # Download the appropriate runner based on architecture (latest version)
 RUN cd /home/docker && mkdir actions-runner && cd actions-runner \
