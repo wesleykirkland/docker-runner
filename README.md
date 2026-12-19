@@ -193,6 +193,20 @@ docker compose up -d --scale runner=4
 | `RUNNER_LABELS` | No | Comma-separated custom labels for selective task execution | `deploy,production,linux` |
 | `RUNNER_NAME` | No | Custom runner name (auto-generated if not set) | `my-production-runner` |
 | `RUNNER_GROUP` | No | Runner group to assign the runner to (organization runners only, ignored for `REPO`) | `default` |
+| `RUNNER_EPHEMERAL` | No | Register for a single job with unattended configuration (default `false`) | `true` |
+
+## Single-job runners
+
+Set `RUNNER_EPHEMERAL=true` to accept one job. GitHub deregisters the runner after the job and the container exits. Start a fresh container for each job with a unique runner name or omit `RUNNER_NAME`.
+
+```bash
+docker run --rm --env-file .env -e RUNNER_EPHEMERAL=true \
+  ghcr.io/wesleykirkland/docker-runner:latest
+```
+
+For Compose, override the sample restart policy with `restart: "no"`. Restarting the same container preserves its writable layer. Have your orchestrator remove the container and create a new one with a fresh workspace. Forward logs before removal.
+
+See [GitHub's ephemeral runner guidance](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#ephemeral-runners-for-autoscaling).
 
 ## Resource Limits
 
