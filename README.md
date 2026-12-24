@@ -265,7 +265,15 @@ Currently managed by mise:
 - Python
 - Ruby
 
-APT is still used for Ubuntu system dependencies, build libraries, Git, SSH, archive tools, and the GitHub Actions runner dependency installer.
+APT is still used for Ubuntu system dependencies, build libraries, Git, SSH, `jq`, archive tools, and the GitHub Actions runner dependency installer.
+
+To build a slimmer base image without the default `mise.toml` runtime bundle (useful for downstream images that install their own pinned toolchains), pass `--build-arg INSTALL_MISE_TOOLS=false`:
+
+```bash
+docker build -f Containerfile --build-arg INSTALL_MISE_TOOLS=false -t github-runner:minimal .
+```
+
+The `mise` binary, `/etc/mise/config.toml`, and `jq` remain available so `start.sh` works unchanged and downstream builds can install only the tools they need.
 
 ## Troubleshooting
 
