@@ -2,6 +2,11 @@
 
 set -e
 
+case "${RUNNER_EPHEMERAL:-false}" in
+    true|false) ;;
+    *) echo "ERROR: RUNNER_EPHEMERAL must be true or false" >&2; exit 1 ;;
+esac
+
 # Validate that exactly one of REPO or ORG is set
 if [ -n "${REPO}" ] && [ -n "${ORG}" ]; then
     echo "ERROR: Both REPO and ORG are set. Set only one to choose repository-scoped or organization-scoped runner registration."
@@ -62,28 +67,21 @@ fi
 # Configure the runner
 echo "Configuring runner for ${TARGET_LABEL}"
 
-# Build labels argument if RUNNER_LABELS is set
-LABELS_ARG=""
-if [ -n "${RUNNER_LABELS}" ]; then
-    echo "Custom labels: ${RUNNER_LABELS}"
-    LABELS_ARG="--labels ${RUNNER_LABELS}"
+args=(--url "$CONFIG_URL" --token "$REG_TOKEN")
+if [ -n "$RUNNER_LABELS" ]; then
+    args+=(--labels "$RUNNER_LABELS")
+fi
+if [ -n "$RUNNER_NAME" ]; then
+    args+=(--name "$RUNNER_NAME")
+fi
+if [ "$SCOPE" = "org" ] && [ -n "$RUNNER_GROUP" ]; then
+    args+=(--runnergroup "$RUNNER_GROUP")
+fi
+if [ "${RUNNER_EPHEMERAL:-false}" = true ]; then
+    args+=(--unattended --ephemeral)
 fi
 
-# Build runner name argument if RUNNER_NAME is set
-NAME_ARG=""
-if [ -n "${RUNNER_NAME}" ]; then
-    echo "Runner name: ${RUNNER_NAME}"
-    NAME_ARG="--name ${RUNNER_NAME}"
-fi
-
-# Build runner group argument if RUNNER_GROUP is set (organization runners only)
-GROUP_ARG=""
-if [ "${SCOPE}" == "org" ] && [ -n "${RUNNER_GROUP}" ]; then
-    echo "Runner group: ${RUNNER_GROUP}"
-    GROUP_ARG="--runnergroup ${RUNNER_GROUP}"
-fi
-
-./config.sh --url ${CONFIG_URL} --token ${REG_TOKEN} ${LABELS_ARG} ${NAME_ARG} ${GROUP_ARG}
+./config.sh "${args[@]}"
 
 # Cleanup function to remove runner when container stops
 cleanup() {
