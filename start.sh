@@ -26,36 +26,65 @@ else
 fi
 
 echo "Target ${TARGET_LABEL}"
-echo "Fetching registration token..."
 
-# Get registration token from GitHub API
-RESPONSE=$(curl -sS -X POST -H "Authorization: token ${ACCESS_TOKEN}" -H "Accept: application/vnd.github+json" "${API_BASE}/registration-token")
-echo "API Response: ${RESPONSE}"
+case "${RUNNER_TOKEN_STDIN:-false}" in
+    true|false) TOKEN_STDIN="${RUNNER_TOKEN_STDIN:-false}" ;;
+    *)
+        echo "ERROR: RUNNER_TOKEN_STDIN must be 'true' or 'false'" >&2
+        exit 1
+        ;;
+esac
 
-REG_TOKEN=$(echo "${RESPONSE}" | jq -r .token)
+if [ "${TOKEN_STDIN}" = "true" ]; then
+    if [ -n "${ACCESS_TOKEN}" ]; then
+        echo "ERROR: Both RUNNER_TOKEN_STDIN and ACCESS_TOKEN are set. Use only one." >&2
+        exit 1
+    fi
+    echo "Reading registration token from stdin..."
+    IFS= read -r REG_TOKEN || true
+    REG_TOKEN="${REG_TOKEN%$'\r'}"
+    if [ -z "${REG_TOKEN}" ] || [[ "${REG_TOKEN}" =~ ^[[:space:]]*$ ]]; then
+        echo "ERROR: Empty registration token on stdin" >&2
+        exit 1
+    fi
+    echo "Token read from stdin"
+else
+    echo "Fetching registration token..."
 
-if [ "${REG_TOKEN}" == "null" ] || [ -z "${REG_TOKEN}" ]; then
-    echo "ERROR: Failed to get registration token"
-    echo "Response: ${RESPONSE}"
-    exit 1
+    # Get registration token from GitHub API
+    RESPONSE=$(curl -sS -X POST -H "Authorization: token ${ACCESS_TOKEN}" -H "Accept: application/vnd.github+json" "${API_BASE}/registration-token")
+    echo "API Response: ${RESPONSE}"
+
+    REG_TOKEN=$(echo "${RESPONSE}" | jq -r .token)
+
+    if [ "${REG_TOKEN}" == "null" ] || [ -z "${REG_TOKEN}" ]; then
+        echo "ERROR: Failed to get registration token"
+        echo "Response: ${RESPONSE}"
+        exit 1
+    fi
+
+    echo "Token retrieved successfully"
 fi
-
-echo "Token retrieved successfully"
 
 cd /home/docker/actions-runner
 
 # Remove existing runner configuration if it exists
 if [ -f ".runner" ]; then
     echo "Existing runner configuration found. Removing..."
-    # Get removal token
-    REMOVE_RESPONSE=$(curl -sS -X POST -H "Authorization: token ${ACCESS_TOKEN}" -H "Accept: application/vnd.github+json" "${API_BASE}/remove-token")
-    REMOVE_TOKEN=$(echo "${REMOVE_RESPONSE}" | jq -r .token)
-
-    if [ "${REMOVE_TOKEN}" != "null" ] && [ -n "${REMOVE_TOKEN}" ]; then
-        ./config.sh remove --token ${REMOVE_TOKEN}
-    else
-        echo "Warning: Could not get removal token, forcing cleanup..."
+    if [ "${TOKEN_STDIN}" = "true" ]; then
+        echo "Warning: No ACCESS_TOKEN available for removal token; clearing local runner state..."
         rm -rf .runner .credentials .credentials_rsaparams
+    else
+        # Get removal token
+        REMOVE_RESPONSE=$(curl -sS -X POST -H "Authorization: token ${ACCESS_TOKEN}" -H "Accept: application/vnd.github+json" "${API_BASE}/remove-token")
+        REMOVE_TOKEN=$(echo "${REMOVE_RESPONSE}" | jq -r .token)
+
+        if [ "${REMOVE_TOKEN}" != "null" ] && [ -n "${REMOVE_TOKEN}" ]; then
+            ./config.sh remove --token ${REMOVE_TOKEN}
+        else
+            echo "Warning: Could not get removal token, forcing cleanup..."
+            rm -rf .runner .credentials .credentials_rsaparams
+        fi
     fi
 fi
 
@@ -84,9 +113,14 @@ if [ "${SCOPE}" == "org" ] && [ -n "${RUNNER_GROUP}" ]; then
 fi
 
 ./config.sh --url ${CONFIG_URL} --token ${REG_TOKEN} ${LABELS_ARG} ${NAME_ARG} ${GROUP_ARG}
+unset REG_TOKEN
 
 # Cleanup function to remove runner when container stops
 cleanup() {
+    if [ "${TOKEN_STDIN}" = "true" ]; then
+        echo "No ACCESS_TOKEN configured; skipping API deregistration."
+        return 0
+    fi
     echo "Removing runner..."
     # Get removal token
     REMOVE_RESPONSE=$(curl -sS -X POST -H "Authorization: token ${ACCESS_TOKEN}" -H "Accept: application/vnd.github+json" "${API_BASE}/remove-token")
