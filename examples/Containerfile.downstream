@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+# Example downstream runner image extending ghcr.io/wesleykirkland/docker-runner.
+# Pin BASE_IMAGE to an immutable sha256 digest for reproducible builds.
+ARG BASE_IMAGE=ghcr.io/wesleykirkland/docker-runner@sha256:0000000000000000000000000000000000000000000000000000000000000000
+FROM ${BASE_IMAGE}
+
+# Ubuntu's default /bin/sh is dash, which does not support pipefail.
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install project-specific system libraries or tools here.
+# RUN apt-get update && \
+#     apt-get install -y --no-install-recommends <packages> && \
+#     rm -rf /var/lib/apt/lists/*
+
+# Preserve the non-root runner user and home directory.
+USER docker
+WORKDIR /home/docker
+
+# Install user-scoped toolchains (e.g. rustup) here if needed.
